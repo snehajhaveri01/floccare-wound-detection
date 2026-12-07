@@ -7,12 +7,18 @@ from typing import Sequence
 from PIL import Image
 
 from src.bandage import DEFAULT_BANDAGE_PATH, apply_bandage
-from src.detector import Detection, OwlV2Detector
+from src.detector import (
+    Detection,
+    OwlV2Detector,
+    suppress_overlapping_detections,
+)
 from src.image_utils import BGRImage, to_pil_rgb
 
 
 Box = tuple[int, int, int, int]
-MAX_AUTOMATIC_BOX_FRACTION = 0.35
+MAX_BOX_AREA_FRACTION = 0.15
+MAX_AUTOMATIC_DETECTIONS = 2
+MAX_MANUAL_BOXES = 2
 
 
 def detect_wounds(
@@ -24,50 +30,68 @@ def detect_wounds(
     return pil_image, detections
 
 
+def select_automatic_detections(
+    detections: Sequence[Detection],
+    image_shape: tuple[int, ...],
+) -> list[Detection]:
+    """Keep up to two high-scoring, non-overlapping, reasonably sized boxes."""
+    image_height, image_width = image_shape[:2]
+    if image_height <= 0 or image_width <= 0:
+        raise ValueError("image dimensions must be positive")
+    image_area = image_height * image_width
+    candidates = []
+    for detection in detections:
+        left, top, right, bottom = detection.box
+        if not (0 <= left < right <= image_width and 0 <= top < bottom <= image_height):
+            raise ValueError(f"Detection box is outside image bounds: {detection.box}")
+        box_area = (right - left) * (bottom - top)
+        if box_area / image_area <= MAX_BOX_AREA_FRACTION:
+            candidates.append(detection)
+
+    non_overlapping = suppress_overlapping_detections(candidates)
+    return non_overlapping[:MAX_AUTOMATIC_DETECTIONS]
+
+
 def create_bandaged_image(
     image: BGRImage,
     boxes: Sequence[Box],
     *,
     manual: bool = False,
-    angles: Sequence[float | None] | None = None,
     bandage_path: str | Path = DEFAULT_BANDAGE_PATH,
-    length_scale: float = 1.5,
+    length_scale: float = 1.0,
 ) -> BGRImage:
-    """Apply bandages, rejecting overly broad model boxes that size badly."""
+    """Apply bandages after validating their image bounds and area."""
+    if image.ndim != 3 or image.shape[2] != 3:
+        raise ValueError("image must be a three-channel BGR image")
     if not boxes:
         raise ValueError("Select at least one wound box.")
-    if angles is None:
-        selected_angles = [None] * len(boxes)
-    else:
-        if len(angles) != len(boxes):
-            raise ValueError("Provide one angle per selected wound box.")
-        selected_angles = list(angles)
-        if any(
-            angle is not None and not math.isfinite(angle)
-            for angle in selected_angles
-        ):
-            raise ValueError("Angles must be finite numbers or None.")
+    if manual and len(boxes) > MAX_MANUAL_BOXES:
+        raise ValueError(f"Manual placement supports at most {MAX_MANUAL_BOXES} boxes.")
 
-    if not manual:
-        image_height, image_width = image.shape[:2]
-        max_box_size = min(image_height, image_width) * MAX_AUTOMATIC_BOX_FRACTION
-        for index, (left, top, right, bottom) in enumerate(boxes, start=1):
-            box_width = right - left
-            box_height = bottom - top
-            if max(box_width, box_height) > max_box_size:
-                raise ValueError(
-                    f"Selected box {index} is too broad to size a bandage reliably "
-                    f"({box_width}x{box_height} px). Choose 'm' and draw a tight "
-                    "box around the wound instead."
-                )
+    image_height, image_width = image.shape[:2]
+    image_area = image_height * image_width
+    for index, (left, top, right, bottom) in enumerate(boxes, start=1):
+        if not (0 <= left < right <= image_width and 0 <= top < bottom <= image_height):
+            raise ValueError(
+                f"Selected box {index} is outside image bounds: "
+                f"{(left, top, right, bottom)}"
+            )
+        box_area = (right - left) * (bottom - top)
+        if box_area / image_area > MAX_BOX_AREA_FRACTION:
+            raise ValueError(
+                f"Selected box {index} covers too much of the image. "
+                "Choose a tighter box."
+            )
+
+    if not math.isfinite(length_scale) or length_scale <= 0:
+        raise ValueError("length_scale must be finite and greater than zero")
 
     result = image.copy()
-    for box, angle in zip(boxes, selected_angles):
+    for box in boxes:
         result = apply_bandage(
             result,
             box,
             bandage_path=bandage_path,
             length_scale=length_scale,
-            angle_degrees=angle,
         )
     return result

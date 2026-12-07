@@ -133,7 +133,7 @@ def _intersection_over_union(
     return intersection / union if union else 0.0
 
 
-def _suppress_overlapping_detections(
+def suppress_overlapping_detections(
     detections: Sequence[Detection], iou_threshold: float = 0.5
 ) -> list[Detection]:
     """Keep the highest-scoring box when predictions overlap too much."""
@@ -186,7 +186,7 @@ def main() -> None:
         threshold=args.threshold,
     )
     detections = detector.detect(image)
-    visible_detections = _suppress_overlapping_detections(detections)
+    visible_detections = suppress_overlapping_detections(detections)
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     draw_detections(image, visible_detections).save(args.output)

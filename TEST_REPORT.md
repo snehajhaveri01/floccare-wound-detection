@@ -15,9 +15,10 @@
 
 ## Code checks
 
-- Three focused unit tests pass: broad automatic boxes are rejected, manual regions can still be overlaid, and a 35-degree manual angle produces a rotated result distinct from the horizontal one.
+- Four focused unit tests pass: broad automatic boxes are rejected, manual regions can still be overlaid, manual placement rejects more than two boxes, and the custom selector preserves up to two click-dragged boxes.
+- Manual placement is limited to two boxes so accidental extra ROI confirmations cannot create many overlays.
 - Python compilation and `main.py --help` pass.
-- The manual angle is supplied by the user in degrees clockwise from horizontal. No automatic wound-angle estimation is claimed.
+- Manual box dimensions choose horizontal or vertical bandage orientation. Arbitrary wound-angle estimation is not implemented.
 
 ## Limitations and remaining visual check
 

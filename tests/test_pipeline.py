@@ -1,20 +1,51 @@
 import unittest
+from typing import Callable
+from unittest.mock import patch
 
+import cv2
 import numpy as np
 
-from src.pipeline import create_bandaged_image
+from main import select_manual_boxes
+from src.detector import Detection
+from src.pipeline import create_bandaged_image, select_automatic_detections
 
 
 class BandagePipelineTests(unittest.TestCase):
     def setUp(self) -> None:
         self.image = np.zeros((433, 650, 3), dtype=np.uint8)
 
-    def test_rejects_broad_automatic_detection_box(self) -> None:
-        with self.assertRaisesRegex(ValueError, "draw a tight box"):
+    def test_rejects_full_image_box(self) -> None:
+        with self.assertRaisesRegex(ValueError, "covers too much"):
             create_bandaged_image(
                 self.image,
-                [(297, 87, 404, 289)],
+                [(0, 0, 650, 433)],
             )
+
+    def test_automatic_selection_keeps_top_two_and_drops_full_frame(self) -> None:
+        detections = [
+            Detection((134, 35, 162, 146), 0.294, "injury"),
+            Detection((21, 34, 49, 155), 0.268, "injury"),
+            Detection((1, 5, 235, 185), 0.246, "injury"),
+            Detection((157, 39, 229, 87), 0.109, "injury"),
+        ]
+
+        selected = select_automatic_detections(
+            detections,
+            (185, 236, 3),
+        )
+
+        self.assertEqual(selected, detections[:2])
+
+    def test_automatic_selection_suppresses_duplicate_boxes(self) -> None:
+        detections = [
+            Detection((20, 20, 80, 80), 0.8, "wound"),
+            Detection((25, 25, 85, 85), 0.7, "cut"),
+            Detection((140, 50, 180, 90), 0.6, "injury"),
+        ]
+
+        selected = select_automatic_detections(detections, self.image.shape)
+
+        self.assertEqual(selected, [detections[0], detections[2]])
 
     def test_manual_box_can_cover_large_wound_region(self) -> None:
         result = create_bandaged_image(
@@ -26,23 +57,67 @@ class BandagePipelineTests(unittest.TestCase):
         self.assertEqual(result.shape, self.image.shape)
         self.assertTrue(np.any(result != self.image))
 
-    def test_manual_angle_supports_diagonal_rotation(self) -> None:
-        box = (250, 150, 290, 190)
-        horizontal = create_bandaged_image(
-            self.image,
-            [box],
-            manual=True,
-            angles=[0],
-        )
-        diagonal = create_bandaged_image(
-            self.image,
-            [box],
-            manual=True,
-            angles=[35],
-        )
+    def test_box_bounds_and_scale_are_validated(self) -> None:
+        with self.assertRaisesRegex(ValueError, "outside image bounds"):
+            create_bandaged_image(
+                self.image,
+                [(-1, 10, 20, 30)],
+                manual=True,
+            )
+        with self.assertRaisesRegex(ValueError, "finite and greater than zero"):
+            create_bandaged_image(
+                self.image,
+                [(20, 20, 40, 40)],
+                manual=True,
+                length_scale=float("nan"),
+            )
 
-        self.assertEqual(diagonal.shape, self.image.shape)
-        self.assertFalse(np.array_equal(horizontal, diagonal))
+    def test_manual_placement_rejects_more_than_two_boxes(self) -> None:
+        boxes = [(250, 150, 290, 190)] * 3
+
+        with self.assertRaisesRegex(ValueError, "at most 2 boxes"):
+            create_bandaged_image(self.image, boxes, manual=True)
+
+    def test_manual_selector_keeps_two_dragged_boxes_visible_until_finished(self) -> None:
+        callbacks: list[Callable[[int, int, int, int, object], None]] = []
+        wait_count = 0
+
+        def capture_callback(
+            window: str,
+            callback: Callable[[int, int, int, int, object], None],
+        ) -> None:
+            self.assertEqual(window, "Draw up to 2 wound boxes")
+            callbacks.append(callback)
+
+        def simulate_input(delay: int) -> int:
+            nonlocal wait_count
+            self.assertEqual(delay, 20)
+            callback = callbacks[0]
+            if wait_count == 0:
+                callback(cv2.EVENT_LBUTTONDOWN, 10, 20, 0, None)
+                callback(cv2.EVENT_MOUSEMOVE, 30, 40, 0, None)
+                callback(cv2.EVENT_LBUTTONUP, 30, 40, 0, None)
+                wait_count += 1
+                return -1
+            if wait_count == 1:
+                callback(cv2.EVENT_LBUTTONDOWN, 50, 60, 0, None)
+                callback(cv2.EVENT_MOUSEMOVE, 70, 80, 0, None)
+                callback(cv2.EVENT_LBUTTONUP, 70, 80, 0, None)
+                wait_count += 1
+                return -1
+            return 27
+
+        with (
+            patch("main.cv2.namedWindow"),
+            patch("main.cv2.setMouseCallback", side_effect=capture_callback),
+            patch("main.cv2.imshow"),
+            patch("main.cv2.waitKey", side_effect=simulate_input),
+            patch("main.cv2.destroyWindow") as destroy_window,
+        ):
+            boxes = select_manual_boxes(self.image)
+
+        self.assertEqual(boxes, [(10, 20, 30, 40), (50, 60, 70, 80)])
+        destroy_window.assert_called_once()
 
 
 if __name__ == "__main__":

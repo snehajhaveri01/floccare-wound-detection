@@ -39,13 +39,25 @@ Install the project dependencies:
 python -m pip install -r requirements.txt
 ```
 
-Run the demo from the project directory:
+Run the demo from the project directory. It automatically applies up to two
+high-scoring, non-overlapping detections that pass the box-area sanity check;
+the default confidence threshold is `0.25`.
 
 ```zsh
-python main.py --image data/input/wound1.png --threshold 0.3
+python main.py --image data/input/wound1.png
 ```
 
-Inspect the detection preview, then enter candidate numbers to try model boxes, `m` to draw tight boxes around wounds, or `q` to cancel. You can draw manual boxes even when the detector finds no candidates. Broad model boxes are rejected for overlay sizing; draw a manual box instead. For each manual box, enter an optional angle in degrees clockwise from horizontal; press Enter to use the box-based horizontal/vertical default. Outputs are saved under `data/detections/` and `data/output/`.
+For interactive candidate review or manual boxes, pass `--review`. The review
+window supports up to two boxes and works even when OWLv2 finds no candidates:
+
+```zsh
+python main.py --image data/input/wound2.png --review
+```
+
+In the manual window, click-drag and release to add a box; use `u` to undo the
+last box and Esc to finish. Automatic mode requires no graphical desktop; it
+saves the detection preview and bandaged image under `data/detections/` and
+`data/output/`.
 
 ## Project layout
 
@@ -63,7 +75,8 @@ Inspect the detection preview, then enter candidate numbers to try model boxes, 
 └── requirements.txt    # Python dependencies
 ```
 
-Manual boxes are axis-aligned, but each manual placement can use an arbitrary bandage angle. The angle is entered by a person; automatic wound-orientation estimation is not implemented.
+Boxes are axis-aligned, so the bandage is oriented horizontally or vertically
+based on box dimensions. Arbitrary wound-angle estimation is not implemented.
 
 See [APPROACH.md](APPROACH.md) for the method and [TEST_REPORT.md](TEST_REPORT.md) for measured results and limitations.
 
