@@ -47,6 +47,12 @@ the default confidence threshold is `0.25`.
 python main.py --image data/input/wound1.png
 ```
 
+Without `--output`, this saves to
+`data/output/wound1_bandaged.png` (the input filename stem plus
+`_bandaged.png`). The detection preview is saved to
+`data/detections/wound1_detections.png`. Use `--output` to choose another
+result filename.
+
 For interactive candidate review or manual boxes, pass `--review`. The review
 window supports up to two boxes and works even when OWLv2 finds no candidates:
 

@@ -104,7 +104,7 @@ def main() -> None:
     parser.add_argument(
         "--output",
         type=Path,
-        help="Where to save the bandaged image.",
+        help="Output path (default: data/output/<image-stem>_bandaged.png).",
     )
     args = parser.parse_args()
 

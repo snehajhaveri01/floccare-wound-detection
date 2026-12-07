@@ -18,8 +18,12 @@
 
 - Seven focused unit tests pass, covering automatic top-two selection, duplicate suppression, full-image box rejection, box bounds and scale validation, manual overlay, the two-box limit, and the mouse selector.
 - Manual placement is limited to two boxes so accidental extra ROI confirmations cannot create many overlays.
-- The default CLI ran unattended on both images and wrote `data/output/wound1_auto.png` and `data/output/wound2_auto.png`. `main.py --help` and `git diff --check` pass.
+- The CLI ran unattended on both images with explicit `--output` paths `data/output/wound1_auto.png` and `data/output/wound2_auto.png`. Without `--output`, it saves to `data/output/<image-stem>_bandaged.png`. `main.py --help` and `git diff --check` pass.
 - Manual box dimensions choose horizontal or vertical bandage orientation. Arbitrary wound-angle estimation is not implemented.
+
+## Visual review
+
+Both before/after pairs clearly show the original marks and overlay placement. The wound2 overlays are centered and aligned with the two vertical marks. The wound1 forearm overlay is notably long relative to the lesion. In both images, the bandage artwork looks flat and sticker-like, without perspective or skin-curvature effects. The results are clear for a demo, but not fully photorealistic or convincing as a natural placement.
 
 ## Limitations and next evaluation
 
