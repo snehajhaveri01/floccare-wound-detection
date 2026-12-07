@@ -2,7 +2,7 @@
 
 A learning project for exploring computer vision in Python. The assignment goal is to detect a visible wound on an arm in a photo and place a digital bandage over it.
 
-> **Project status:** This repository is in the learning/setup stage. The files under `src/` currently contain planning notes; image detection and bandage placement are not implemented yet.
+> **Project status:** This demo runs OWLv2 candidate detection and overlays a transparent bandage. OWLv2 is a general prompt-based detector, so its boxes are suggestions rather than reliable wound annotations. Review them visually; manual boxes are recommended for accurate placement.
 >
 > This is a visual demo project, not a medical tool. Any result must be reviewed by a person and must not be used to diagnose or treat an injury.
 
@@ -20,9 +20,9 @@ A learning project for exploring computer vision in Python. The assignment goal 
 - **OpenCV** — image loading and computer-vision operations. OpenCV reads color images in **BGR** channel order by default.
 - **NumPy** — represents and manipulates image pixels as arrays. An image array commonly has shape `(height, width, channels)`.
 - **Pillow** — convenient image operations and transparent PNG compositing.
-- **Detection model (to be selected)** — must locate a wound, not just classify an image. Check its labels, training data, license, output format, and performance on suitable examples before choosing it.
+- **OWLv2** — a general prompt-based detector used to generate wound candidates. It may return broad or incorrect boxes, so confidence scores are not proof of wound localization.
 
-The current Python environment has OpenCV, NumPy, and Pillow installed. A detector framework/model will be added after a suitable model has been researched and selected.
+The first run downloads OWLv2 model files. This is a visual demo, not a medical tool; do not use it to diagnose or treat an injury.
 
 ## Setup
 
@@ -33,36 +33,39 @@ python3 -m venv .venv
 source .venv/bin/activate
 ```
 
-Install the image libraries:
-
-```zsh
-python -m pip install opencv-python numpy pillow
-```
-
-Using `python -m pip` runs pip with the active Python interpreter. When the project dependencies are finalized, add them to `requirements.txt` so the setup can be reproduced with:
+Install the project dependencies:
 
 ```zsh
 python -m pip install -r requirements.txt
 ```
 
+Run the demo from the project directory:
+
+```zsh
+python main.py --image data/input/wound1.png --threshold 0.3
+```
+
+Inspect the detection preview, then enter candidate numbers to try model boxes, `m` to draw tight boxes around wounds, or `q` to cancel. Broad model boxes are rejected for overlay sizing; draw a manual box instead. For each manual box, enter an optional angle in degrees clockwise from horizontal; press Enter to use the box-based horizontal/vertical default. Outputs are saved under `data/detections/` and `data/output/`.
+
 ## Project layout
 
 ```text
 .
-├── main.py             # Planned command-line entry point
+├── main.py             # Command-line entry point and user selection
 ├── src/
-│   ├── detector.py     # Planned wound-detection logic
-│   ├── image-utils.py  # Planned image loading and helper operations
-│   ├── bandage.py      # Planned bandage transformation/compositing
-│   └── pipeline.py     # Planned end-to-end flow
-├── models/             # Intended location for model files or model notes
-├── data/               # Intended location for permitted test images
-├── assets/             # Intended location for bandage artwork
-├── tests/              # Planned automated tests
+│   ├── detector.py     # OWLv2 candidate detection
+│   ├── image_utils.py  # Image loading, conversion, and saving
+│   ├── bandage.py      # Bandage transformation and compositing
+│   └── pipeline.py     # Detection and bandage orchestration
+├── data/               # Test images and generated results
+├── assets/             # Transparent bandage artwork
+├── tests/              # Focused pipeline tests
 └── requirements.txt    # Python dependencies
 ```
 
-These are planned responsibilities; the implementation is not complete yet.
+Manual boxes are axis-aligned, but each manual placement can use an arbitrary bandage angle. The angle is entered by a person; automatic wound-orientation estimation is not implemented.
+
+See [APPROACH.md](APPROACH.md) for the method and [TEST_REPORT.md](TEST_REPORT.md) for measured results and limitations.
 
 ## Build it in learning steps
 

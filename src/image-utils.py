@@ -1,1 +1,0 @@
-# numpy - manipulation of images

@@ -1,14 +1,47 @@
+from __future__ import annotations
+
 import argparse
+import math
 from pathlib import Path
 
 import cv2
-import numpy as np
-from PIL import Image
 
-from src.bandage import apply_bandage
-from src.detector import OwlV2Detector, draw_detections
+from src.detector import draw_detections
+from src.image_utils import (
+    load_bgr_image,
+    resolve_project_path,
+    save_bgr_image,
+    save_pil_image,
+    to_bgr_image,
+)
+from src.pipeline import create_bandaged_image, detect_wounds
 
 PROJECT_DIR = Path(__file__).resolve().parent
+
+
+def prompt_for_angles(box_count: int) -> list[float | None]:
+    """Ask for optional clockwise angles for manually selected wound boxes."""
+    angles: list[float | None] = []
+    for index in range(1, box_count + 1):
+        while True:
+            value = input(
+                f"Angle for manual box {index}, clockwise from horizontal "
+                "(degrees; Enter for box-based angle): "
+            ).strip()
+            if not value:
+                angles.append(None)
+                break
+            try:
+                angle = float(value)
+            except ValueError:
+                print("Enter a number of degrees, or press Enter for the default.")
+                continue
+            if not math.isfinite(angle):
+                print("Angle must be a finite number.")
+                continue
+            angles.append(angle)
+            break
+    return angles
 
 
 def main() -> None:
@@ -37,22 +70,17 @@ def main() -> None:
     if not 0 <= args.threshold <= 1:
         parser.error("--threshold must be between 0 and 1")
 
-    image_path = args.image
-    if not image_path.is_absolute():
-        image_path = PROJECT_DIR / image_path
-
-    image = cv2.imread(str(image_path))
-    if image is None:
-        parser.error(f"Could not load image: {image_path}")
+    image_path = resolve_project_path(args.image, PROJECT_DIR)
+    try:
+        image = load_bgr_image(image_path)
+    except FileNotFoundError as error:
+        parser.error(str(error))
 
     height, width, channels = image.shape
     print(f"Image loaded: {image_path}")
     print(f"Width: {width}, height: {height}, channels: {channels}")
 
-    image_rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
-    pil_image = Image.fromarray(image_rgb)
-    detector = OwlV2Detector(threshold=args.threshold)
-    detections = detector.detect(pil_image)
+    pil_image, detections = detect_wounds(image, threshold=args.threshold)
     if not detections:
         parser.error(
             f"No candidates met threshold {args.threshold:.2f}; "
@@ -70,11 +98,10 @@ def main() -> None:
     detections_path = (
         PROJECT_DIR / "data" / "detections" / f"{image_path.stem}_detections.png"
     )
-    detections_path.parent.mkdir(parents=True, exist_ok=True)
-    preview.save(detections_path)
+    save_pil_image(preview, detections_path)
     print(f"Detection preview saved to: {detections_path}")
 
-    preview_bgr = cv2.cvtColor(np.asarray(preview), cv2.COLOR_RGB2BGR)
+    preview_bgr = to_bgr_image(preview)
     try:
         cv2.imshow("Review detections, then choose a candidate in the terminal", preview_bgr)
         cv2.waitKey(0)
@@ -90,7 +117,9 @@ def main() -> None:
             print("Bandage placement cancelled.")
             return
 
+        manual_selection = False
         if choice.lower() == "m":
+            manual_selection = True
             regions = cv2.selectROIs(
                 "Draw a tight box around each wound, then press Enter",
                 image,
@@ -110,41 +139,49 @@ def main() -> None:
                 f"Manual wound box {index}"
                 for index in range(1, len(selected_boxes) + 1)
             ]
-            break
+            selected_angles = prompt_for_angles(len(selected_boxes))
+        else:
+            try:
+                candidate_indices = [
+                    int(part.strip()) for part in choice.split(",")
+                ]
+            except ValueError:
+                print("Enter candidate numbers separated by commas, or q.")
+                continue
+            if not candidate_indices or any(
+                index < 1 or index > len(detections) for index in candidate_indices
+            ):
+                print(f"Choose candidate numbers from 1 to {len(detections)}.")
+                continue
+            candidate_indices = list(dict.fromkeys(candidate_indices))
+            selected_detections = [
+                detections[index - 1] for index in candidate_indices
+            ]
+            selected_boxes = [detection.box for detection in selected_detections]
+            selection_labels = [
+                f"Candidate {index}: {detection.prompt} ({detection.score:.3f})"
+                for index, detection in zip(candidate_indices, selected_detections)
+            ]
+            selected_angles = [None] * len(selected_boxes)
 
         try:
-            candidate_indices = [
-                int(part.strip()) for part in choice.split(",")
-            ]
-        except ValueError:
-            print("Enter candidate numbers separated by commas, or q.")
+            result = create_bandaged_image(
+                image,
+                selected_boxes,
+                manual=manual_selection,
+                angles=selected_angles,
+            )
+        except ValueError as error:
+            print(error)
             continue
-        if not candidate_indices or any(
-            index < 1 or index > len(detections) for index in candidate_indices
-        ):
-            print(f"Choose candidate numbers from 1 to {len(detections)}.")
-            continue
-        candidate_indices = list(dict.fromkeys(candidate_indices))
-        selected_detections = [detections[index - 1] for index in candidate_indices]
-        selected_boxes = [detection.box for detection in selected_detections]
-        selection_labels = [
-            f"Candidate {index}: {detection.prompt} ({detection.score:.3f})"
-            for index, detection in zip(candidate_indices, selected_detections)
-        ]
         break
-
-    result = image.copy()
-    for box in selected_boxes:
-        result = apply_bandage(result, box)
 
     output_path = args.output
     if output_path is None:
         output_path = PROJECT_DIR / "data" / "output" / f"{image_path.stem}_bandaged.png"
     elif not output_path.is_absolute():
         output_path = PROJECT_DIR / output_path
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    if not cv2.imwrite(str(output_path), result):
-        parser.error(f"Could not save result to: {output_path}")
+    save_bgr_image(result, output_path)
 
     for label in selection_labels:
         print(f"Applied bandage to {label}.")

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from pathlib import Path
 
 import cv2
@@ -19,7 +20,10 @@ def _crop_to_visible_pixels(bandage: NDArray[np.uint8]) -> NDArray[np.uint8]:
 
 
 def _rotate_to_match_box(
-    bandage: NDArray[np.uint8], box_width: int, box_height: int
+    bandage: NDArray[np.uint8],
+    box_width: int,
+    box_height: int,
+    angle_degrees: float | None = None,
 ) -> NDArray[np.uint8]:
     alpha = bandage[:, :, 3]
     ys, xs = np.nonzero(alpha)
@@ -29,7 +33,11 @@ def _rotate_to_match_box(
     direction = eigenvectors[:, int(np.argmax(eigenvalues))]
     source_angle = float(np.degrees(np.arctan2(direction[1], direction[0])))
     source_angle = (source_angle + 90) % 180 - 90
-    target_angle = 0 if box_width >= box_height else 90
+    if angle_degrees is not None and not math.isfinite(angle_degrees):
+        raise ValueError("angle_degrees must be a finite number")
+    target_angle = angle_degrees
+    if target_angle is None:
+        target_angle = 0 if box_width >= box_height else 90
     rotation_angle = source_angle - target_angle
 
     height, width = bandage.shape[:2]
@@ -56,9 +64,13 @@ def apply_bandage(
     image: NDArray[np.uint8],
     wound_box: tuple[int, int, int, int],
     bandage_path: str | Path = DEFAULT_BANDAGE_PATH,
-    length_scale: float = 2.5,
+    length_scale: float = 1.5,
+    angle_degrees: float | None = None,
 ) -> NDArray[np.uint8]:
-    """Blend a BGRA bandage over a BGR image, centered on a wound box."""
+    """Blend a BGRA bandage over a wound box, optionally setting its axis angle.
+
+    Positive angles are clockwise from horizontal in image coordinates.
+    """
     if image.ndim != 3 or image.shape[2] != 3:
         raise ValueError("image must be a three-channel BGR image")
     if length_scale <= 0:
@@ -77,7 +89,9 @@ def apply_bandage(
         raise ValueError("bandage image must have BGRA channels and transparency")
 
     bandage = _crop_to_visible_pixels(bandage)
-    bandage = _rotate_to_match_box(bandage, box_width, box_height)
+    bandage = _rotate_to_match_box(
+        bandage, box_width, box_height, angle_degrees=angle_degrees
+    )
     target_length = max(box_width, box_height) * length_scale
     resize_scale = target_length / max(bandage.shape[:2])
     new_width = max(1, round(bandage.shape[1] * resize_scale))
