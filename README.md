@@ -2,7 +2,7 @@
 
 A learning project for exploring computer vision in Python. The assignment goal is to detect a visible wound on an arm in a photo and place a digital bandage over it.
 
-> **Project status:** This demo runs OWLv2 candidate detection and overlays a transparent bandage. OWLv2 is a general prompt-based detector, so its boxes are suggestions rather than reliable wound annotations. Review them visually; manual boxes are recommended for accurate placement.
+> **Project status:** The default CLI automatically overlays up to two OWLv2 candidates. OWLv2 is a general prompt-based detector, so its scores and boxes are not reliable wound annotations; the automatic filters reduce duplicates and oversized boxes but do not establish detection accuracy. Use `--review` to inspect candidates or draw boxes manually.
 >
 > This is a visual demo project, not a medical tool. Any result must be reviewed by a person and must not be used to diagnose or treat an injury.
 

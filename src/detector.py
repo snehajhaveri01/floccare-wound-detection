@@ -105,7 +105,7 @@ def draw_detections(
     draw = ImageDraw.Draw(annotated)
 
     for detection in detections:
-        left, top, right, bottom = detection.box
+        left, top, _, _ = detection.box
         label = f"{detection.prompt} ({detection.score:.2f})"
         draw.rectangle(detection.box, outline="red", width=3)
         draw.text(
