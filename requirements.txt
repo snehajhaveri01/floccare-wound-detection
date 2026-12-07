@@ -1,0 +1,9 @@
+# Image loading, processing, and overlays
+opencv-python==5.1.0.95
+numpy==2.0.2
+Pillow==11.3.0
+
+# OWLv2 wound detection
+torch==2.8.0
+transformers==4.57.6
+scipy==1.13.1
