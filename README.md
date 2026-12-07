@@ -45,7 +45,7 @@ Run the demo from the project directory:
 python main.py --image data/input/wound1.png --threshold 0.3
 ```
 
-Inspect the detection preview, then enter candidate numbers to try model boxes, `m` to draw tight boxes around wounds, or `q` to cancel. Broad model boxes are rejected for overlay sizing; draw a manual box instead. For each manual box, enter an optional angle in degrees clockwise from horizontal; press Enter to use the box-based horizontal/vertical default. Outputs are saved under `data/detections/` and `data/output/`.
+Inspect the detection preview, then enter candidate numbers to try model boxes, `m` to draw tight boxes around wounds, or `q` to cancel. You can draw manual boxes even when the detector finds no candidates. Broad model boxes are rejected for overlay sizing; draw a manual box instead. For each manual box, enter an optional angle in degrees clockwise from horizontal; press Enter to use the box-based horizontal/vertical default. Outputs are saved under `data/detections/` and `data/output/`.
 
 ## Project layout
 

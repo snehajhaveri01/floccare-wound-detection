@@ -82,12 +82,12 @@ def main() -> None:
 
     pil_image, detections = detect_wounds(image, threshold=args.threshold)
     if not detections:
-        parser.error(
-            f"No candidates met threshold {args.threshold:.2f}; "
-            "no bandage was applied."
+        print(
+            f"\nNo candidates met threshold {args.threshold:.2f}. "
+            "You can still draw wound boxes manually."
         )
-
-    print(f"\nCandidates at threshold {args.threshold:.2f}:")
+    else:
+        print(f"\nCandidates at threshold {args.threshold:.2f}:")
     for index, detection in enumerate(detections, start=1):
         print(
             f"{index}. {detection.prompt} "
@@ -109,10 +109,14 @@ def main() -> None:
         cv2.destroyAllWindows()
 
     while True:
-        choice = input(
-            f"Choose candidate number(s) (1-{len(detections)}), m to draw "
-            "wound box(es), or q to cancel: "
-        ).strip()
+        if detections:
+            prompt = (
+                f"Choose candidate number(s) (1-{len(detections)}), m to draw "
+                "wound box(es), or q to cancel: "
+            )
+        else:
+            prompt = "No candidates available; enter m to draw wound boxes or q to cancel: "
+        choice = input(prompt).strip()
         if choice.lower() == "q":
             print("Bandage placement cancelled.")
             return
@@ -141,6 +145,9 @@ def main() -> None:
             ]
             selected_angles = prompt_for_angles(len(selected_boxes))
         else:
+            if not detections:
+                print("No candidates are available. Enter m to draw boxes, or q.")
+                continue
             try:
                 candidate_indices = [
                     int(part.strip()) for part in choice.split(",")
