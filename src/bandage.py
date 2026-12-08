@@ -57,13 +57,64 @@ def _rotate_to_match_box(
     return _crop_to_visible_pixels(rotated)
 
 
+def _estimate_skin_color(
+    image: NDArray[np.uint8], box: tuple[int, int, int, int]
+) -> NDArray[np.uint8]:
+    """Estimate nearby skin tone from a narrow ring outside the wound box."""
+    left, top, right, bottom = box
+    box_width = right - left
+    box_height = bottom - top
+    image_height, image_width = image.shape[:2]
+    margin = max(3, min(12, max(box_width, box_height) // 12))
+    outer_left = max(0, left - margin)
+    outer_top = max(0, top - margin)
+    outer_right = min(image_width, right + margin)
+    outer_bottom = min(image_height, bottom + margin)
+
+    samples = [
+        image[outer_top:top, outer_left:outer_right],
+        image[bottom:outer_bottom, outer_left:outer_right],
+        image[top:bottom, outer_left:left],
+        image[top:bottom, right:outer_right],
+    ]
+    pixels = [sample.reshape(-1, 3) for sample in samples if sample.size]
+    if not pixels:
+        return image[(top + bottom) // 2, (left + right) // 2].copy()
+    return np.median(np.concatenate(pixels, axis=0), axis=0).astype(np.uint8)
+
+
+def _adapt_bandage_color(
+    bandage: NDArray[np.uint8], skin_color: NDArray[np.uint8]
+) -> NDArray[np.uint8]:
+    """Shift the bandage's base tone toward nearby skin while keeping detail."""
+    alpha = bandage[:, :, 3]
+    opaque = alpha > 220
+    if not np.any(opaque):
+        return bandage
+
+    bandage_lab = cv2.cvtColor(bandage[:, :, :3], cv2.COLOR_BGR2LAB).astype(
+        np.float32
+    )
+    source_tone = np.median(bandage_lab[opaque], axis=0)
+    skin_lab = cv2.cvtColor(
+        skin_color.reshape(1, 1, 3), cv2.COLOR_BGR2LAB
+    ).astype(np.float32)[0, 0]
+    adaptation = 0.48
+    adapted_tone = source_tone + (skin_lab - source_tone) * adaptation
+    bandage_lab = adapted_tone + (bandage_lab - source_tone) * 0.84
+    bandage[:, :, :3] = cv2.cvtColor(
+        np.clip(bandage_lab, 0, 255).astype(np.uint8), cv2.COLOR_LAB2BGR
+    )
+    return bandage
+
+
 def apply_bandage(
     image: NDArray[np.uint8],
     wound_box: tuple[int, int, int, int],
     bandage_path: str | Path = DEFAULT_BANDAGE_PATH,
-    length_scale: float = 1.0,
+    length_scale: float = 0.9,
 ) -> NDArray[np.uint8]:
-    """Blend a BGRA bandage over a wound box, oriented by its aspect ratio."""
+    """Blend a skin-tinted BGRA bandage over a wound box."""
     if image.ndim != 3 or image.shape[2] != 3:
         raise ValueError("image must be a three-channel BGR image")
     if not math.isfinite(length_scale) or length_scale <= 0:
@@ -83,6 +134,8 @@ def apply_bandage(
 
     bandage = _crop_to_visible_pixels(bandage)
     bandage = _rotate_to_match_box(bandage, box_width, box_height)
+    skin_color = _estimate_skin_color(image, wound_box)
+    bandage = _adapt_bandage_color(bandage, skin_color)
     target_length = max(box_width, box_height) * length_scale
     resize_scale = target_length / max(bandage.shape[:2])
     new_width = max(1, round(bandage.shape[1] * resize_scale))
@@ -114,7 +167,12 @@ def apply_bandage(
     result = image.copy()
     region = result[image_top:image_bottom, image_left:image_right].astype(np.float32)
     colors = patch[:, :, :3].astype(np.float32)
-    alpha = patch[:, :, 3:4].astype(np.float32) / 255
+    alpha = patch[:, :, 3].astype(np.float32) / 255
+    soft_alpha = cv2.GaussianBlur(alpha, (0, 0), sigmaX=0.9)
+    shadow_alpha = cv2.GaussianBlur(alpha, (0, 0), sigmaX=1.8)
+    shadow = np.clip(shadow_alpha - alpha, 0, 1)[:, :, None] * 0.12
+    region *= 1 - shadow
+    alpha = soft_alpha[:, :, None]
     blended = region * (1 - alpha) + colors * alpha
     result[image_top:image_bottom, image_left:image_right] = np.clip(
         blended, 0, 255

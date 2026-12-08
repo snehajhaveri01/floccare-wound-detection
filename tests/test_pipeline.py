@@ -6,6 +6,7 @@ import cv2
 import numpy as np
 
 from main import select_manual_boxes
+from src.bandage import _adapt_bandage_color, _estimate_skin_color
 from src.detector import Detection
 from src.image_utils import make_before_after_comparison
 from src.pipeline import create_bandaged_image, select_automatic_detections
@@ -38,6 +39,36 @@ class BandagePipelineTests(unittest.TestCase):
 
         with self.assertRaisesRegex(ValueError, "matching dimensions"):
             make_before_after_comparison(before, after)
+
+    def test_skin_color_estimate_samples_outside_wound_box(self) -> None:
+        skin = np.array([80, 120, 160], dtype=np.uint8)
+        image = np.full((30, 30, 3), skin, dtype=np.uint8)
+        image[10:20, 10:20] = (0, 0, 255)
+
+        estimate = _estimate_skin_color(image, (10, 10, 20, 20))
+
+        np.testing.assert_array_equal(estimate, skin)
+
+    def test_bandage_color_moves_toward_local_skin_tone(self) -> None:
+        bandage = np.full((4, 4, 4), 255, dtype=np.uint8)
+        bandage[:, :, :3] = (90, 160, 220)
+        skin = np.array([150, 175, 205], dtype=np.uint8)
+        before_lab = cv2.cvtColor(
+            bandage[:, :, :3], cv2.COLOR_BGR2LAB
+        ).astype(np.float32)
+        target_lab = cv2.cvtColor(
+            skin.reshape(1, 1, 3), cv2.COLOR_BGR2LAB
+        ).astype(np.float32)[0, 0]
+
+        adapted = _adapt_bandage_color(bandage, skin)
+        after_lab = cv2.cvtColor(
+            adapted[:, :, :3], cv2.COLOR_BGR2LAB
+        ).astype(np.float32)
+
+        self.assertLess(
+            np.linalg.norm(after_lab.mean(axis=(0, 1)) - target_lab),
+            np.linalg.norm(before_lab.mean(axis=(0, 1)) - target_lab),
+        )
 
     def test_automatic_selection_keeps_top_two_and_drops_full_frame(self) -> None:
         detections = [

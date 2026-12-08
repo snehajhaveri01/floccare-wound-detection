@@ -16,19 +16,21 @@
 
 ## Code checks
 
-- Nine focused unit tests pass with `.venv/bin/python -m unittest discover -s tests -v`.
+- Eleven focused unit tests pass with `.venv/bin/python -m unittest discover -s tests -v`.
   Coverage includes automatic top-two selection, duplicate suppression, full-image
   box rejection, box bounds and scale validation, manual overlay, the two-box limit,
-  the mouse selector, and comparison image layout and validation.
+  the mouse selector, comparison image layout and validation, and local skin-tone
+  adaptation.
 - Manual placement is limited to two boxes so accidental extra ROI confirmations cannot create many overlays.
 - The CLI ran unattended on both images at threshold `0.25` using the locally cached OWLv2 model in offline mode. Treated images were written to temporary paths to preserve the existing generated outputs. `main.py --help` and `git diff --check` pass.
 - Each successful run saves the source image under `data/output/<image-stem>_original.png` and a labeled side-by-side comparison under `data/comparisons/<image-stem>_comparison.png`. The two comparison images and treated images are included under `data/examples/`.
+- The `--review` candidate-selection flow was exercised on `wound2.png` with the detector and output writes live and display calls stubbed. Candidate selection and result saving passed; live keyboard interaction with the Cocoa windows remains unverified in this session.
 - `data/examples/floccare_demo.mp4` is a 16-second rendered walkthrough based on the CLI results and both comparison images. It is not a live desktop capture and does not exercise the interactive `--review` window.
 - Manual box dimensions choose horizontal or vertical bandage orientation. Arbitrary wound-angle estimation is not implemented.
 
 ## Visual review
 
-Both before/after pairs clearly show the original marks and overlay placement. The wound2 overlays are centered and aligned with the two vertical marks. The wound1 forearm overlay is notably long relative to the lesion. In both images, the bandage artwork looks flat and sticker-like, without perspective or skin-curvature effects. The results are clear for a demo, but not fully photorealistic or convincing as a natural placement.
+The color adaptation and softened edges make the bandage tones sit closer to the surrounding skin. The wound2 overlays are centered and aligned with the two vertical marks. The wound1 forearm overlay remains long relative to the lesion. The artwork is still flat and does not model perspective or skin curvature, so the results remain visual mockups rather than photorealistic placement.
 
 ## Limitations and next evaluation
 

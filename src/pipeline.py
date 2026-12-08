@@ -58,7 +58,7 @@ def create_bandaged_image(
     *,
     manual: bool = False,
     bandage_path: str | Path = DEFAULT_BANDAGE_PATH,
-    length_scale: float = 1.0,
+    length_scale: float = 0.9,
 ) -> BGRImage:
     """Apply bandages after validating their image bounds and area."""
     if image.ndim != 3 or image.shape[2] != 3:
