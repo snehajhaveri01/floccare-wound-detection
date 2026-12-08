@@ -21,6 +21,7 @@ from src.pipeline import (
     detect_wounds,
     select_automatic_detections,
 )
+from src.placement import estimate_wound_placement
 
 PROJECT_DIR = Path(__file__).resolve().parent
 
@@ -203,6 +204,9 @@ def main() -> None:
                     detections[index - 1] for index in candidate_indices
                 ]
                 selected_boxes = [detection.box for detection in selected_detections]
+                selected_boxes = [
+                    estimate_wound_placement(image, box) for box in selected_boxes
+                ]
                 selection_labels = [
                     f"Candidate {index}: {detection.prompt} ({detection.score:.3f})"
                     for index, detection in zip(
@@ -230,13 +234,24 @@ def main() -> None:
                 "no bandage was applied. Use --review to inspect manually."
             )
             return
-        selected_boxes = [detection.box for detection in selected_detections]
+        selected_boxes = [
+            estimate_wound_placement(image, detection.box)
+            for detection in selected_detections
+        ]
         selection_labels = [
             f"Automatic candidate: {detection.prompt} ({detection.score:.3f})"
             for detection in selected_detections
         ]
-        for label, detection in zip(selection_labels, selected_detections):
-            print(f"{label}; box={detection.box}")
+        for label, placement in zip(selection_labels, selected_boxes):
+            angle = (
+                f"{placement.angle_degrees:.1f}°"
+                if placement.angle_degrees is not None
+                else "box-aligned"
+            )
+            print(
+                f"{label}; refined box={placement.box}; angle={angle}; "
+                f"length={placement.target_length:.0f}px"
+            )
         result = create_bandaged_image(image, selected_boxes)
 
     output_path = args.output

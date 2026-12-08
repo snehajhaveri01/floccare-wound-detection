@@ -6,10 +6,16 @@ import cv2
 import numpy as np
 
 from main import select_manual_boxes
-from src.bandage import _adapt_bandage_color, _estimate_skin_color
+from src.bandage import (
+    _adapt_bandage_color,
+    _curve_and_taper_bandage,
+    _estimate_skin_color,
+    apply_bandage,
+)
 from src.detector import Detection
 from src.image_utils import make_before_after_comparison
 from src.pipeline import create_bandaged_image, select_automatic_detections
+from src.placement import estimate_wound_placement
 
 
 class BandagePipelineTests(unittest.TestCase):
@@ -69,6 +75,54 @@ class BandagePipelineTests(unittest.TestCase):
             np.linalg.norm(after_lab.mean(axis=(0, 1)) - target_lab),
             np.linalg.norm(before_lab.mean(axis=(0, 1)) - target_lab),
         )
+
+    def test_long_diagonal_mark_gets_refined_box_and_angle(self) -> None:
+        image = np.full((140, 160, 3), (140, 170, 205), dtype=np.uint8)
+        cv2.line(image, (45, 95), (115, 45), (35, 50, 150), 9)
+
+        placement = estimate_wound_placement(image, (25, 25, 135, 115))
+
+        self.assertIsNotNone(placement.angle_degrees)
+        self.assertAlmostEqual(placement.angle_degrees, -35.5, delta=12)
+        self.assertLess(
+            (placement.box[2] - placement.box[0])
+            * (placement.box[3] - placement.box[1]),
+            110 * 90,
+        )
+
+    def test_compact_candidate_gets_coverage_margin(self) -> None:
+        image = np.full((80, 80, 3), (140, 170, 205), dtype=np.uint8)
+
+        placement = estimate_wound_placement(image, (20, 20, 40, 35))
+
+        self.assertIsNone(placement.angle_degrees)
+        self.assertGreater(placement.target_length, 20)
+
+    def test_curve_adds_transparent_padding_without_changing_length(self) -> None:
+        bandage = np.full((20, 80, 4), (120, 170, 220, 255), dtype=np.uint8)
+
+        curved = _curve_and_taper_bandage(bandage)
+
+        self.assertEqual(curved.shape[1], bandage.shape[1])
+        self.assertGreater(curved.shape[0], bandage.shape[0])
+        self.assertEqual(curved.shape[2], 4)
+
+    def test_apply_bandage_follows_requested_diagonal_angle(self) -> None:
+        image = np.full((160, 160, 3), (100, 150, 200), dtype=np.uint8)
+
+        result = apply_bandage(
+            image,
+            (60, 70, 100, 90),
+            angle_degrees=-35,
+            target_length=90,
+        )
+
+        y_coords, x_coords = np.where(np.any(result != image, axis=2))
+        points = np.column_stack((x_coords, y_coords)).astype(np.float32)
+        eigenvalues, eigenvectors = np.linalg.eigh(np.cov(points, rowvar=False))
+        direction = eigenvectors[:, int(np.argmax(eigenvalues))]
+        angle = (np.degrees(np.arctan2(direction[1], direction[0])) + 90) % 180 - 90
+        self.assertAlmostEqual(angle, -35, delta=5)
 
     def test_automatic_selection_keeps_top_two_and_drops_full_frame(self) -> None:
         detections = [

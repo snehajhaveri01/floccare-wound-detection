@@ -2,7 +2,7 @@
 
 A learning project for exploring computer vision in Python. The assignment goal is to detect a visible wound on an arm in a photo and place a digital bandage over it.
 
-> **Project status:** The default CLI automatically overlays up to two OWLv2 candidates. OWLv2 is a general prompt-based detector, so its scores and boxes are not reliable wound annotations; the automatic filters reduce duplicates and oversized boxes but do not establish detection accuracy. The bandage is tinted toward nearby skin and composited with softened edges and a subtle shadow. Use `--review` to inspect candidates or draw boxes manually.
+> **Project status:** The default CLI automatically overlays up to two OWLv2 candidates. OWLv2 is a general prompt-based detector, so its scores and boxes are not reliable wound annotations; the automatic filters reduce duplicates and oversized boxes but do not establish detection accuracy. Elongated high-contrast marks get a locally refined box and estimated angle. The bandage is tinted toward nearby skin and composited with softened edges, a shallow curve, and a subtle shadow. Use `--review` to inspect candidates or draw boxes manually.
 >
 > This is a visual demo project, not a medical tool. Any result must be reviewed by a person and must not be used to diagnose or treat an injury.
 
@@ -77,6 +77,7 @@ saves the detection preview and bandaged image under `data/detections/` and
 │   ├── detector.py     # OWLv2 candidate detection
 │   ├── image_utils.py  # Image loading, conversion, and saving
 │   ├── bandage.py      # Bandage transformation and compositing
+│   ├── placement.py    # Local wound refinement and angle estimation
 │   └── pipeline.py     # Detection and bandage orchestration
 ├── data/
 │   ├── input/          # Sample arm photos
@@ -87,8 +88,11 @@ saves the detection preview and bandaged image under `data/detections/` and
 └── requirements.txt    # Python dependencies
 ```
 
-Boxes are axis-aligned, so the bandage is oriented horizontally or vertically
-based on box dimensions. Arbitrary wound-angle estimation is not implemented.
+OWLv2 returns axis-aligned boxes. When local color and brightness contrast
+identify an elongated mark, the overlay uses a tighter box and an angle
+estimated with PCA. Other candidates keep horizontal or vertical box-based
+orientation. A shallow warp adds curve and taper, but the demo does not infer
+the arm's full 3D shape or camera perspective.
 
 See [APPROACH.md](APPROACH.md) for the method and [TEST_REPORT.md](TEST_REPORT.md) for measured results and limitations.
 

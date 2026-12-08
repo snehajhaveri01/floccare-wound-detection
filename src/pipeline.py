@@ -13,6 +13,7 @@ from src.detector import (
     suppress_overlapping_detections,
 )
 from src.image_utils import BGRImage, to_pil_rgb
+from src.placement import WoundPlacement, default_target_length
 
 
 Box = tuple[int, int, int, int]
@@ -54,11 +55,11 @@ def select_automatic_detections(
 
 def create_bandaged_image(
     image: BGRImage,
-    boxes: Sequence[Box],
+    boxes: Sequence[Box | WoundPlacement],
     *,
     manual: bool = False,
     bandage_path: str | Path = DEFAULT_BANDAGE_PATH,
-    length_scale: float = 0.9,
+    length_scale: float = 1.22,
 ) -> BGRImage:
     """Apply bandages after validating their image bounds and area."""
     if image.ndim != 3 or image.shape[2] != 3:
@@ -70,7 +71,20 @@ def create_bandaged_image(
 
     image_height, image_width = image.shape[:2]
     image_area = image_height * image_width
-    for index, (left, top, right, bottom) in enumerate(boxes, start=1):
+    placements = []
+    for box in boxes:
+        if isinstance(box, WoundPlacement):
+            placement = box
+        else:
+            left, top, right, bottom = box
+            placement = WoundPlacement(
+                box,
+                target_length=default_target_length(box, length_scale),
+            )
+        placements.append(placement)
+
+    for index, placement in enumerate(placements, start=1):
+        left, top, right, bottom = placement.box
         if not (0 <= left < right <= image_width and 0 <= top < bottom <= image_height):
             raise ValueError(
                 f"Selected box {index} is outside image bounds: "
@@ -87,11 +101,13 @@ def create_bandaged_image(
         raise ValueError("length_scale must be finite and greater than zero")
 
     result = image.copy()
-    for box in boxes:
+    for placement in placements:
         result = apply_bandage(
             result,
-            box,
+            placement.box,
             bandage_path=bandage_path,
             length_scale=length_scale,
+            angle_degrees=placement.angle_degrees,
+            target_length=placement.target_length,
         )
     return result
