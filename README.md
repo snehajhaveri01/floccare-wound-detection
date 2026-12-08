@@ -19,7 +19,8 @@ A learning project for exploring computer vision in Python. The assignment goal 
 - **Python** — application code and project pipeline.
 - **OpenCV** — image loading and computer-vision operations. OpenCV reads color images in **BGR** channel order by default.
 - **NumPy** — represents and manipulates image pixels as arrays. An image array commonly has shape `(height, width, channels)`.
-- **Pillow** — convenient image operations and transparent PNG compositing.
+- **Pillow** — RGB conversion and drawing detection previews; OpenCV and NumPy
+  blend the transparent bandage PNG.
 - **OWLv2** — a general prompt-based detector used to generate wound candidates. It may return broad or incorrect boxes, so confidence scores are not proof of wound localization.
 
 The first run downloads OWLv2 model files. This is a visual demo, not a medical tool; do not use it to diagnose or treat an injury.
@@ -51,7 +52,9 @@ Without `--output`, this saves to
 `data/output/wound1_bandaged.png` (the input filename stem plus
 `_bandaged.png`). The detection preview is saved to
 `data/detections/wound1_detections.png`. Use `--output` to choose another
-result filename.
+result filename. Each successful run also saves an original copy to
+`data/output/<image-stem>_original.png` and a labeled before-and-after image to
+`data/comparisons/<image-stem>_comparison.png`.
 
 For interactive candidate review or manual boxes, pass `--review`. The review
 window supports up to two boxes and works even when OWLv2 finds no candidates:
@@ -75,8 +78,11 @@ saves the detection preview and bandaged image under `data/detections/` and
 │   ├── image_utils.py  # Image loading, conversion, and saving
 │   ├── bandage.py      # Bandage transformation and compositing
 │   └── pipeline.py     # Detection and bandage orchestration
-├── data/               # Test images and generated results
-├── assets/             # Transparent bandage artwork
+├── data/
+│   ├── input/          # Sample arm photos
+│   └── examples/       # Before/after images and demo walkthrough
+├── assets/
+│   └── bandage_overlay.png  # Transparent bandage artwork
 ├── tests/              # Focused pipeline tests
 └── requirements.txt    # Python dependencies
 ```
@@ -85,6 +91,18 @@ Boxes are axis-aligned, so the bandage is oriented horizontally or vertically
 based on box dimensions. Arbitrary wound-angle estimation is not implemented.
 
 See [APPROACH.md](APPROACH.md) for the method and [TEST_REPORT.md](TEST_REPORT.md) for measured results and limitations.
+
+## Example results
+
+The examples use the two supplied arm images. Each comparison shows the input
+beside the automatic OWLv2 result; see [TEST_REPORT.md](TEST_REPORT.md) for
+placement errors and limitations.
+
+![Before and after for wound1.png](data/examples/wound1_comparison.png)
+
+![Before and after for wound2.png](data/examples/wound2_comparison.png)
+
+[Watch the 16-second CLI walkthrough](data/examples/floccare_demo.mp4).
 
 ## Build it in learning steps
 
@@ -103,6 +121,6 @@ Do not assume a general-purpose YOLO model recognizes wounds: check its class la
 - At least two before-and-after image examples using permitted images.
 - A test report describing image variations, outcomes, and limitations.
 - A 150–300-word approach note explaining the model, libraries, method, and assumptions.
-- A short screen recording showing the program running and the before-and-after results.
+- A short project walkthrough video showing CLI output and before-and-after results.
 
 Avoid publishing private photos without permission. This project is for demonstrating image processing and model integration, not for clinical use.

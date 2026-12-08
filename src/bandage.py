@@ -8,7 +8,9 @@ import numpy as np
 from numpy.typing import NDArray
 
 
-DEFAULT_BANDAGE_PATH = Path(__file__).resolve().parents[1] / "assets" / "bandage.png"
+DEFAULT_BANDAGE_PATH = (
+    Path(__file__).resolve().parents[1] / "assets" / "bandage_overlay.png"
+)
 
 
 def _crop_to_visible_pixels(bandage: NDArray[np.uint8]) -> NDArray[np.uint8]:

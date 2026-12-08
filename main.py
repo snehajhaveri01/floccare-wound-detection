@@ -9,6 +9,7 @@ from src.detector import draw_detections
 from src.image_utils import (
     BGRImage,
     load_bgr_image,
+    make_before_after_comparison,
     resolve_project_path,
     save_bgr_image,
     save_pil_image,
@@ -243,11 +244,21 @@ def main() -> None:
         output_path = PROJECT_DIR / "data" / "output" / f"{image_path.stem}_bandaged.png"
     elif not output_path.is_absolute():
         output_path = PROJECT_DIR / output_path
+    original_path = (
+        PROJECT_DIR / "data" / "output" / f"{image_path.stem}_original.png"
+    )
+    comparison_path = (
+        PROJECT_DIR / "data" / "comparisons" / f"{image_path.stem}_comparison.png"
+    )
+    save_bgr_image(image, original_path)
     save_bgr_image(result, output_path)
+    save_bgr_image(make_before_after_comparison(image, result), comparison_path)
 
     for label in selection_labels:
         print(f"Applied bandage to {label}.")
     print(f"Bandaged image saved to: {output_path}")
+    print(f"Original image saved to: {original_path}")
+    print(f"Before-and-after comparison saved to: {comparison_path}")
     if args.review:
         cv2.imshow("Bandage result", result)
         cv2.waitKey(0)

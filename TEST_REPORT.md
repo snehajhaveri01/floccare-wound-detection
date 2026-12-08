@@ -16,9 +16,14 @@
 
 ## Code checks
 
-- Seven focused unit tests pass, covering automatic top-two selection, duplicate suppression, full-image box rejection, box bounds and scale validation, manual overlay, the two-box limit, and the mouse selector.
+- Nine focused unit tests pass with `.venv/bin/python -m unittest discover -s tests -v`.
+  Coverage includes automatic top-two selection, duplicate suppression, full-image
+  box rejection, box bounds and scale validation, manual overlay, the two-box limit,
+  the mouse selector, and comparison image layout and validation.
 - Manual placement is limited to two boxes so accidental extra ROI confirmations cannot create many overlays.
-- The CLI ran unattended on both images with explicit `--output` paths `data/output/wound1_auto.png` and `data/output/wound2_auto.png`. Without `--output`, it saves to `data/output/<image-stem>_bandaged.png`. `main.py --help` and `git diff --check` pass.
+- The CLI ran unattended on both images at threshold `0.25` using the locally cached OWLv2 model in offline mode. Treated images were written to temporary paths to preserve the existing generated outputs. `main.py --help` and `git diff --check` pass.
+- Each successful run saves the source image under `data/output/<image-stem>_original.png` and a labeled side-by-side comparison under `data/comparisons/<image-stem>_comparison.png`. The two comparison images and treated images are included under `data/examples/`.
+- `data/examples/floccare_demo.mp4` is a 16-second rendered walkthrough based on the CLI results and both comparison images. It is not a live desktop capture and does not exercise the interactive `--review` window.
 - Manual box dimensions choose horizontal or vertical bandage orientation. Arbitrary wound-angle estimation is not implemented.
 
 ## Visual review

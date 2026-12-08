@@ -48,3 +48,46 @@ def save_pil_image(image: Image.Image, path: Path) -> None:
     """Save a Pillow image, creating its parent directory when needed."""
     path.parent.mkdir(parents=True, exist_ok=True)
     image.save(path)
+
+
+def make_before_after_comparison(before: BGRImage, after: BGRImage) -> BGRImage:
+    """Place matching images side by side with clear Before/After labels."""
+    if (
+        before.ndim != 3
+        or before.shape[2] != 3
+        or after.ndim != 3
+        or after.shape[2] != 3
+    ):
+        raise ValueError("before and after must be three-channel BGR images")
+    if before.shape != after.shape:
+        raise ValueError("before and after images must have matching dimensions")
+
+    height, width = before.shape[:2]
+    gutter = max(2, width // 200)
+    label_height = max(32, height // 15)
+    comparison = np.full(
+        (height + label_height, width * 2 + gutter, 3), 255, dtype=np.uint8
+    )
+    comparison[label_height:, :width] = before
+    comparison[label_height:, width + gutter :] = after
+    cv2.putText(
+        comparison,
+        "Before",
+        (12, label_height - 9),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.7,
+        (35, 35, 35),
+        2,
+        cv2.LINE_AA,
+    )
+    cv2.putText(
+        comparison,
+        "After",
+        (width + gutter + 12, label_height - 9),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.7,
+        (35, 35, 35),
+        2,
+        cv2.LINE_AA,
+    )
+    return comparison

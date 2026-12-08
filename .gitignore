@@ -22,6 +22,7 @@ env/
 # Generated images
 /data/detections/
 /data/output/
+/data/comparisons/
 
 # Large model files
 *.pt

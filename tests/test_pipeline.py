@@ -7,6 +7,7 @@ import numpy as np
 
 from main import select_manual_boxes
 from src.detector import Detection
+from src.image_utils import make_before_after_comparison
 from src.pipeline import create_bandaged_image, select_automatic_detections
 
 
@@ -20,6 +21,23 @@ class BandagePipelineTests(unittest.TestCase):
                 self.image,
                 [(0, 0, 650, 433)],
             )
+
+    def test_before_after_comparison_labels_matching_panels(self) -> None:
+        before = np.zeros((8, 10, 3), dtype=np.uint8)
+        after = np.full((8, 10, 3), 255, dtype=np.uint8)
+
+        comparison = make_before_after_comparison(before, after)
+
+        self.assertEqual(comparison.shape, (40, 22, 3))
+        np.testing.assert_array_equal(comparison[32:, :10], before)
+        np.testing.assert_array_equal(comparison[32:, 12:], after)
+
+    def test_before_after_comparison_rejects_different_dimensions(self) -> None:
+        before = np.zeros((8, 10, 3), dtype=np.uint8)
+        after = np.zeros((10, 8, 3), dtype=np.uint8)
+
+        with self.assertRaisesRegex(ValueError, "matching dimensions"):
+            make_before_after_comparison(before, after)
 
     def test_automatic_selection_keeps_top_two_and_drops_full_frame(self) -> None:
         detections = [
