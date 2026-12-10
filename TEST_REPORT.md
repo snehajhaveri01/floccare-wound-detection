@@ -23,10 +23,10 @@
   the mouse selector, comparison image layout and validation, and local skin-tone
   adaptation, diagonal angle estimation, and curved compositing.
 - Manual placement is limited to two boxes so accidental extra ROI confirmations cannot create many overlays.
-- The CLI ran unattended on both images at threshold `0.25` using the locally cached OWLv2 model in offline mode. Treated images were written to temporary paths to preserve the existing generated outputs. `main.py --help` and `git diff --check` pass.
+- The CLI ran on both images at threshold `0.25` using the locally cached OWLv2 model in offline mode. `main.py --help` and `git diff --check` pass.
 - Each successful run saves the source image under `data/output/<image-stem>_original.png` and a labeled side-by-side comparison under `data/comparisons/<image-stem>_comparison.png`. The two comparison images and treated images are included under `data/examples/`.
 - The `--review` candidate-selection flow was exercised on `wound1.png` with OWLv2 and output writes live and display calls stubbed. Selecting candidate 2 applied the refined diagonal angle and saved the result; live keyboard interaction with the Cocoa windows remains unverified in this session.
-- `data/examples/floccare_demo.mp4` is a 16-second rendered walkthrough based on the CLI results and both comparison images. It is not a live desktop capture and does not exercise the interactive `--review` window.
+- `data/examples/floccare_demo.mp4` is a 27-second rendered CLI walkthrough. It shows both runs, relevant placement logic, and both before/after results: a diagonal abrasion and compact wound on a 650 × 433 image, then two lower-contrast vertical marks on a 236 × 185 image. The session had no active display, so this is not a live desktop screen recording; it also does not exercise the interactive `--review` window.
 - Manually drawn boxes still use horizontal or vertical orientation. Angle estimation only runs when local image contrast produces a reliable elongated region.
 
 ## Visual review

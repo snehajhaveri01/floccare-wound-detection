@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f8f4">
+  <title>FlocCare · Wound Detection Demo</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #343b3d;
+      --muted: #737d7f;
+      --green: #208958;
+      --green-dark: #176d48;
+      --mint: #e9f4ed;
+      --line: #e2e8e6;
+      --surface: #fff;
+      --canvas: #f7f9f8;
+      --coral: #e35454;
+      --shadow: 0 22px 60px rgba(52, 66, 59, .08);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--canvas);
+      color: var(--ink);
+      font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.5;
+    }
+    button, input { font: inherit; }
+    .page { width: min(1100px, calc(100% - 40px)); margin: auto; }
+    header {
+      height: 76px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(28, 48, 43, .08);
+    }
+    .brand { display: flex; align-items: center; gap: 11px; font-size: 17px; font-weight: 750; letter-spacing: -.04em; }
+    .brand-name { display: inline-flex; }
+    .brand-floc { color: #747d7f; }
+    .brand-care { color: var(--coral); }
+    .brand-mark {
+      width: 34px; height: 34px; display: grid; place-items: center;
+      border-radius: 11px; color: white; background: var(--green); font-size: 21px; font-weight: 400;
+    }
+    .top-label { color: var(--muted); font-size: 12px; letter-spacing: .12em; text-transform: uppercase; }
+    main { padding: 64px 0 76px; }
+    .intro { max-width: 700px; margin: 0 auto 36px; text-align: center; }
+    .eyebrow { color: var(--green); font-size: 12px; font-weight: 750; letter-spacing: .15em; text-transform: uppercase; }
+    h1 { margin: 12px 0 13px; font-size: clamp(34px, 5vw, 54px); line-height: 1.06; letter-spacing: -.055em; }
+    .intro p { max-width: 590px; margin: 0 auto; color: var(--muted); font-size: 16px; }
+    .workspace { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(260px, .8fr); gap: 18px; align-items: stretch; }
+    .card { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow); }
+    .upload-card { padding: 26px; }
+    .card-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 19px; }
+    h2 { margin: 0; font-size: 17px; letter-spacing: -.025em; }
+    .subheading { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+    .format-pill { flex: none; border: 1px solid var(--line); border-radius: 20px; padding: 5px 9px; color: var(--muted); font-size: 11px; }
+    .drop-zone {
+      min-height: 205px; border: 1.5px dashed #bdcdc2; border-radius: 15px;
+      display: grid; place-items: center; padding: 22px; text-align: center;
+      background: linear-gradient(145deg, #fbfdf9, #f5f9f5); transition: .18s ease;
+    }
+    .drop-zone.dragging { border-color: var(--green); background: var(--mint); transform: scale(1.005); }
+    .upload-icon { width: 45px; height: 45px; display: grid; place-items: center; margin: 0 auto 12px; color: var(--green); background: var(--mint); border-radius: 14px; }
+    .upload-icon svg { width: 21px; height: 21px; }
+    .drop-title { margin: 0; font-size: 14px; font-weight: 650; }
+    .drop-hint { margin: 4px 0 14px; color: var(--muted); font-size: 12px; }
+    .choose-button, .process-button {
+      border: 0; border-radius: 10px; background: var(--green); color: white;
+      cursor: pointer; font-size: 13px; font-weight: 650; transition: background .16s ease, transform .16s ease;
+    }
+    .choose-button { padding: 9px 14px; background: white; color: var(--green-dark); border: 1px solid #cbd9cf; }
+    .choose-button:hover { background: var(--mint); }
+    .process-button { display: flex; width: 100%; justify-content: center; align-items: center; gap: 9px; margin-top: 14px; padding: 13px 16px; }
+    .process-button:hover:not(:disabled) { background: var(--green-dark); transform: translateY(-1px); }
+    .process-button:disabled { opacity: .48; cursor: not-allowed; }
+    .spinner { display: none; width: 15px; height: 15px; border: 2px solid rgba(255,255,255,.45); border-top-color: white; border-radius: 50%; animation: spin .7s linear infinite; }
+    .process-button.loading .spinner { display: block; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .file-name { display: none; max-width: 100%; overflow: hidden; margin: 12px 0 0; color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+    .file-name.visible { display: block; }
+    .steps-card { padding: 25px; }
+    .steps-card h2 { margin-bottom: 18px; }
+    .step { display: grid; grid-template-columns: 31px 1fr; gap: 11px; padding: 13px 0; border-top: 1px solid #edf1ed; }
+    .step-number { width: 29px; height: 29px; display: grid; place-items: center; border-radius: 9px; background: var(--mint); color: var(--green); font-size: 12px; font-weight: 750; }
+    .step strong { display: block; margin: 1px 0 3px; font-size: 13px; }
+    .step p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .model-note { display: flex; gap: 9px; margin-top: 16px; padding: 11px 12px; background: #f0f6f2; border-radius: 11px; color: #5e7067; font-size: 11px; }
+    .model-note span { font-size: 14px; }
+    .error { display: none; margin-top: 12px; padding: 11px 13px; border-radius: 10px; color: #8c4031; background: #fff0ec; font-size: 13px; }
+    .error.visible { display: block; }
+    .results { display: none; margin-top: 30px; }
+    .results.visible { display: block; animation: rise .28s ease both; }
+    @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    .results-top { display: flex; justify-content: space-between; align-items: end; gap: 20px; margin-bottom: 15px; }
+    .results-top h2 { font-size: 22px; }
+    .results-top p { margin: 5px 0 0; color: var(--muted); font-size: 13px; }
+    .result-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .image-card { min-width: 0; overflow: hidden; }
+    .image-card-head { display: flex; justify-content: space-between; padding: 13px 15px; border-bottom: 1px solid var(--line); font-size: 12px; font-weight: 700; }
+    .image-card-head span:last-child { color: var(--muted); font-weight: 500; }
+    .image-stage { min-height: 220px; display: grid; place-items: center; padding: 12px; background: #f2f5f1; }
+    .image-stage img { display: block; max-width: 100%; max-height: 480px; object-fit: contain; border-radius: 8px; }
+    .result-meta { display: flex; justify-content: space-between; align-items: center; gap: 15px; margin-top: 13px; padding: 14px 16px; }
+    .result-message { font-size: 13px; font-weight: 650; }
+    .result-details { margin-top: 4px; color: var(--muted); font-size: 12px; }
+    .download { flex: none; padding: 8px 12px; border: 1px solid var(--line); border-radius: 9px; color: var(--green-dark); text-decoration: none; font-size: 12px; font-weight: 650; }
+    .download:hover { border-color: var(--green); background: var(--mint); }
+    .disclaimer { max-width: 790px; margin: 28px auto 0; color: #89948e; text-align: center; font-size: 11px; }
+    footer { padding: 18px 0 26px; color: #89948e; text-align: center; font-size: 11px; }
+    @media (max-width: 760px) {
+      main { padding-top: 43px; }
+      .workspace { grid-template-columns: 1fr; }
+      .steps-card { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; }
+      .steps-card h2, .model-note { grid-column: 1 / -1; }
+      .step:nth-of-type(2) { border-top: 1px solid #edf1ed; }
+    }
+    @media (max-width: 560px) {
+      .page { width: min(100% - 26px, 480px); }
+      header { height: 64px; }
+      .top-label { font-size: 10px; }
+      main { padding: 36px 0 50px; }
+      .intro { margin-bottom: 25px; }
+      .intro p { font-size: 14px; }
+      .upload-card, .steps-card { padding: 19px; }
+      .steps-card { display: block; }
+      .result-grid { grid-template-columns: 1fr; }
+      .image-stage { min-height: 180px; }
+      .results-top { align-items: start; }
+      .result-meta { align-items: start; flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header>
+      <div class="brand"><span class="brand-mark" aria-hidden="true">+</span><span class="brand-name"><span class="brand-floc">Floc</span><span class="brand-care">Care</span></span></div>
+    </header>
+
+    <main>
+      <section class="intro">
+        <div class="eyebrow">Wound Detection</div>
+        <h1>Visualize a bandage placement.</h1>
+        <p>Upload an arm photo to see the wound-detection pipeline and a digital bandage overlay, side by side.</p>
+      </section>
+
+      <section class="workspace" aria-label="Image upload and process overview">
+        <div class="card upload-card">
+          <div class="card-heading">
+            <div>
+              <h2>Choose an image</h2>
+              <p class="subheading">Use a clear arm photo for this visual demo.</p>
+            </div>
+            <span class="format-pill">PNG · JPG · WebP</span>
+          </div>
+          <form id="upload-form">
+            <input id="image-input" name="image" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+            <div class="drop-zone" id="drop-zone" role="button" tabindex="0" aria-label="Choose or drop an image">
+              <div>
+                <div class="upload-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5"/><path d="M5 14.5v4A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5v-4"/></svg>
+                </div>
+                <p class="drop-title">Drop your image here</p>
+                <p class="drop-hint">or browse from your device · up to 10 MB</p>
+                <button class="choose-button" id="choose-button" type="button">Choose image</button>
+                <p class="file-name" id="file-name"></p>
+              </div>
+            </div>
+            <button class="process-button" id="process-button" type="submit" disabled>
+              <span class="spinner" aria-hidden="true"></span><span id="button-label">Detect and preview</span>
+            </button>
+          </form>
+          <div class="error" id="error-message" role="alert"></div>
+        </div>
+
+     
+      </section>
+
+      <section class="results" id="results" aria-live="polite">
+        <div class="results-top">
+          <div><h2>Your comparison</h2><p id="image-dimensions"></p></div>
+        </div>
+        <div class="result-grid">
+          <article class="card image-card">
+            <div class="image-card-head"><span>Original</span><span>Before</span></div>
+            <div class="image-stage"><img id="before-image" alt="Original uploaded arm photo"></div>
+          </article>
+          <article class="card image-card">
+            <div class="image-card-head"><span>Bandage overlay</span><span>After</span></div>
+            <div class="image-stage"><img id="after-image" alt="Arm photo with digital bandage overlay"></div>
+          </article>
+        </div>
+        <div class="card result-meta">
+          <div><div class="result-message" id="result-message"></div><div class="result-details" id="result-details"></div></div>
+          <a class="download" id="download-link" download="floccare-bandaged.jpg">Download result</a>
+        </div>
+      </section>
+
+      <p class="disclaimer">Learning project only. OWLv2 is a general-purpose detector, not a wound-specific or medically validated model. This demo is not for diagnosis or treatment.</p>
+    </main>
+  </div>
+
+  <script>
+    const form = document.querySelector("#upload-form");
+    const input = document.querySelector("#image-input");
+    const dropZone = document.querySelector("#drop-zone");
+    const chooseButton = document.querySelector("#choose-button");
+    const processButton = document.querySelector("#process-button");
+    const buttonLabel = document.querySelector("#button-label");
+    const fileName = document.querySelector("#file-name");
+    const errorMessage = document.querySelector("#error-message");
+    const results = document.querySelector("#results");
+    let selectedFile = null;
+    let isProcessing = false;
+
+    function showError(message) {
+      errorMessage.textContent = message;
+      errorMessage.classList.add("visible");
+    }
+
+    function chooseFile(file) {
+      if (!file || isProcessing) return;
+      const allowed = ["image/jpeg", "image/png", "image/webp"];
+      if (!allowed.includes(file.type)) {
+        showError("Choose a PNG, JPG, or WebP image.");
+        return;
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        showError("Please choose an image smaller than 10 MB.");
+        return;
+      }
+      selectedFile = file;
+      fileName.textContent = file.name;
+      fileName.classList.add("visible");
+      processButton.disabled = false;
+      errorMessage.classList.remove("visible");
+      results.classList.remove("visible");
+    }
+
+    chooseButton.addEventListener("click", () => input.click());
+    dropZone.addEventListener("click", (event) => {
+      if (event.target !== chooseButton) input.click();
+    });
+    dropZone.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        input.click();
+      }
+    });
+    input.addEventListener("change", () => chooseFile(input.files[0]));
+
+    ["dragenter", "dragover"].forEach((eventName) => dropZone.addEventListener(eventName, (event) => {
+      event.preventDefault();
+      dropZone.classList.add("dragging");
+    }));
+    ["dragleave", "drop"].forEach((eventName) => dropZone.addEventListener(eventName, (event) => {
+      event.preventDefault();
+      dropZone.classList.remove("dragging");
+    }));
+    dropZone.addEventListener("drop", (event) => chooseFile(event.dataTransfer.files[0]));
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!selectedFile) return;
+      const body = new FormData();
+      body.append("image", selectedFile);
+      isProcessing = true;
+      processButton.disabled = true;
+      chooseButton.disabled = true;
+      input.disabled = true;
+      processButton.classList.add("loading");
+      buttonLabel.textContent = "Detecting and placing bandage…";
+      errorMessage.classList.remove("visible");
+      try {
+        const response = await fetch("/api/process", { method: "POST", body });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Image processing failed.");
+        document.querySelector("#before-image").src = data.before;
+        document.querySelector("#after-image").src = data.after;
+        document.querySelector("#image-dimensions").textContent = `${data.width} × ${data.height} pixels`;
+        document.querySelector("#result-message").textContent = data.message;
+        const details = data.detections.map((item, index) =>
+          `Candidate ${index + 1}: ${item.prompt} · score ${item.score.toFixed(3)} · ${item.angle}`
+        );
+        document.querySelector("#result-details").textContent = details.join("  |  ") || "No bandage was applied. Try another image or use the command-line review mode.";
+        const download = document.querySelector("#download-link");
+        download.href = data.after;
+        const safeBase = selectedFile.name.replace(/\.[^.]+$/, "").replace(/[^a-z0-9_-]+/gi, "-") || "image";
+        download.download = `${safeBase}-bandaged.jpg`;
+        results.classList.add("visible");
+        results.scrollIntoView({ behavior: "smooth", block: "start" });
+      } catch (error) {
+        showError(error.message || "Could not process this image.");
+      } finally {
+        isProcessing = false;
+        processButton.disabled = !selectedFile;
+        chooseButton.disabled = false;
+        input.disabled = false;
+        processButton.classList.remove("loading");
+        buttonLabel.textContent = "Detect and preview";
+      }
+    });
+  </script>
+</body>
+</html>

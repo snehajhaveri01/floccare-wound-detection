@@ -68,11 +68,30 @@ last box and Esc to finish. Automatic mode requires no graphical desktop; it
 saves the detection preview and bandaged image under `data/detections/` and
 `data/output/`.
 
+## Web interface
+
+Run the local HTML upload interface from the project directory:
+
+```zsh
+python web_app.py
+```
+
+Open `http://127.0.0.1:8000`, choose an arm image, and select **Detect and
+preview**. The page shows the original and bandaged result side by side and lets
+you download the result. The first upload may take longer while OWLv2 loads.
+Uploaded images are processed in memory and are not saved by the web app. The
+server accepts PNG, JPG, and WebP images up to 10 MB and binds to localhost by
+default. It uses the same automatic detection pipeline as the CLI; manual
+candidate review remains available from `main.py --review`.
+
 ## Project layout
 
 ```text
 .
 ├── main.py             # Command-line entry point and user selection
+├── web_app.py          # Local upload interface server
+├── web/
+│   └── index.html      # Responsive HTML/CSS/JavaScript frontend
 ├── src/
 │   ├── detector.py     # OWLv2 candidate detection
 │   ├── image_utils.py  # Image loading, conversion, and saving
@@ -106,7 +125,9 @@ placement errors and limitations.
 
 ![Before and after for wound2.png](data/examples/wound2_comparison.png)
 
-[Watch the 16-second CLI walkthrough](data/examples/floccare_demo.mp4).
+[Watch the 27-second CLI walkthrough](data/examples/floccare_demo.mp4). It shows the
+two CLI runs, relevant placement logic, and before/after results. It is a rendered
+walkthrough rather than a live screen recording.
 
 ## Build it in learning steps
 
